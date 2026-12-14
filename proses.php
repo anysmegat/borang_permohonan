@@ -1,6 +1,17 @@
 <?php
 session_start();
-require 'database.php';
+
+// Database connection
+$conn = mysqli_connect(
+    "localhost",
+    "root",
+    "",
+    "borang_permohonan"
+);
+
+if (!$conn) {
+    die("Database connection failed: " . mysqli_connect_error());
+}
 
 // Papar data Session, Cookies atau MySQL
 if (isset($_POST['papar'])) {
@@ -29,15 +40,21 @@ if (isset($_POST['papar'])) {
 
     } elseif ($pilihan == 'mysql') {
 
-        $result = mysqli_query($conn, "SELECT * FROM permohonan ORDER BY id DESC LIMIT 1");
+        $result = mysqli_query(
+            $conn,
+            "SELECT * FROM permohonan ORDER BY id DESC LIMIT 1"
+        );
 
         if ($row = mysqli_fetch_assoc($result)) {
+
             $nama = $row['nama'];
             $email = $row['email'];
             $tujuan = $row['tujuan'];
 
             $_SESSION['message'] = "Data daripada MySQL.";
+
         } else {
+
             $_SESSION['message'] = "Tiada data dalam MySQL.";
         }
     }
@@ -45,6 +62,8 @@ if (isset($_POST['papar'])) {
     $_SESSION['paparan_nama'] = $nama;
     $_SESSION['paparan_email'] = $email;
     $_SESSION['paparan_tujuan'] = $tujuan;
+
+    mysqli_close($conn);
 
     header("Location: index.php");
     exit();
@@ -59,16 +78,19 @@ if (isset($_POST['submit'])) {
 
     $errors = [];
 
+    // Validasi Nama
     if ($nama == '') {
         $errors['nama'] = "Nama wajib diisi.";
     }
 
+    // Validasi Email
     if ($email == '') {
         $errors['email'] = "Email wajib diisi.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors['email'] = "Sila masukkan email yang betul.";
     }
 
+    // Validasi Tujuan
     if ($tujuan == '') {
         $errors['tujuan'] = "Tujuan permohonan wajib diisi.";
     }
@@ -83,12 +105,18 @@ if (isset($_POST['submit'])) {
         $_SESSION['paparan_email'] = $email;
         $_SESSION['paparan_tujuan'] = $tujuan;
 
+        mysqli_close($conn);
+
         header("Location: index.php");
         exit();
     }
 
     // Semak rekod sedia ada
-    $check = mysqli_query($conn, "SELECT id FROM permohonan ORDER BY id DESC LIMIT 1");
+    $check = mysqli_query(
+        $conn,
+        "SELECT id FROM permohonan ORDER BY id DESC LIMIT 1"
+    );
+
     $row = mysqli_fetch_assoc($check);
 
     if ($row) {
@@ -96,18 +124,34 @@ if (isset($_POST['submit'])) {
         $id = $row['id'];
 
         $sql = "UPDATE permohonan SET nama=?, email=?, tujuan=? WHERE id=?";
+
         $stmt = mysqli_prepare($conn, $sql);
 
-        mysqli_stmt_bind_param($stmt, "sssi", $nama, $email, $tujuan, $id);
+        mysqli_stmt_bind_param(
+            $stmt,
+            "sssi",
+            $nama,
+            $email,
+            $tujuan,
+            $id
+        );
 
     } else {
 
         $sql = "INSERT INTO permohonan (nama, email, tujuan) VALUES (?, ?, ?)";
+
         $stmt = mysqli_prepare($conn, $sql);
 
-        mysqli_stmt_bind_param($stmt, "sss", $nama, $email, $tujuan);
+        mysqli_stmt_bind_param(
+            $stmt,
+            "sss",
+            $nama,
+            $email,
+            $tujuan
+        );
     }
 
+    // Simpan data
     if (mysqli_stmt_execute($stmt)) {
 
         $_SESSION['nama'] = $nama;
@@ -125,10 +169,13 @@ if (isset($_POST['submit'])) {
         $_SESSION['message'] = "Permohonan berjaya disimpan!";
 
     } else {
+
         $_SESSION['message'] = "Ralat: " . mysqli_stmt_error($stmt);
     }
 
     mysqli_stmt_close($stmt);
+
+    mysqli_close($conn);
 
     header("Location: index.php");
     exit();
